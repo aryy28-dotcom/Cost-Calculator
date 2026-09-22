@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
 <title>חישוב מים, חשמל וגז</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 
 <!-- PWA support -->
 <link rel="manifest" href="manifest.json">
@@ -120,6 +121,8 @@
   .close-results-btn:active{background:var(--danger-bg);color:var(--danger);}
   .hist-explain-row summary{cursor:pointer;padding:8px 10px;font-size:.8rem;color:var(--primary);font-weight:600;}
   .hist-explain-row .explain-details{margin-top:0;border-radius:8px;}
+  #hist-export-hint{transition:background .3s, color .3s;border-radius:8px;padding:6px 8px;}
+  #hist-export-hint.hint-flash{background:var(--primary);color:#fff;}
   @media print{
     header,nav.tabs,.toolbar,.btn-row,.summary-bar,.panel:not(.active) .btn-row,#panel-history .hist-filters{display:none !important;}
     body{background:#fff;color:#000;}
@@ -138,7 +141,7 @@
 <div class="toolbar">
   <button class="btn btn-primary" onclick="calculateAll()">🧮 חשב הכל (מים + חשמל + גז)</button>
   <button class="btn btn-secondary" onclick="printPage()">🖨️ הדפסה / PDF</button>
-  <button class="btn btn-secondary" onclick="exportCSV()">⬇️ ייצוא CSV</button>
+  <button class="btn btn-secondary" onclick="goToExportInHistory()">⬇️ ייצוא ל-Excel</button>
 </div>
 
 <nav class="tabs">
@@ -979,6 +982,7 @@ function deleteSelectedCalculations(){
 function toggleAllHistoryRows(masterCb){
   document.querySelectorAll('.hist-row-cb').forEach(cb => cb.checked = masterCb.checked);
   updateDeleteSelectedButton();
+  updateExportSelectedButton();
 }
 function updateDeleteSelectedButton(){
   const count = document.querySelectorAll('.hist-row-cb:checked').length;
@@ -1043,8 +1047,10 @@ function renderHistoryTable(){
 
   container.innerHTML = `
     ${batchCardsHtml}
+    <div id="hist-export-hint" class="explain-note" style="margin-bottom:8px;">💡 סמנו את החישובים הרצויים בטבלה למטה (תיבות הסימון), ואז לחצו "ייצוא נבחרים ל-Excel". בחירת מים יחד עם חשמל ו/או גז תוסיף גיליון עם הסכום הסופי לדייר אחרי קיזוזים.</div>
     <div class="btn-row" style="margin-bottom:10px;">
       <button id="hist-delete-selected-btn" class="btn btn-danger" disabled onclick="deleteSelectedCalculations()">🗑️ מחק נבחרים</button>
+      <button id="hist-export-selected-btn" class="btn btn-secondary" disabled onclick="exportSelectedToExcel()">⬇️ ייצוא נבחרים ל-Excel</button>
     </div>
     <div class="table-wrap">
     <table>
@@ -1056,7 +1062,7 @@ function renderHistoryTable(){
       <tbody>
         ${all.map(c => `
           <tr>
-            <td><input type="checkbox" class="hist-row-cb" value="${c.id}" onchange="updateDeleteSelectedButton()"></td>
+            <td><input type="checkbox" class="hist-row-cb" value="${c.id}" onchange="updateDeleteSelectedButton(); updateExportSelectedButton();"></td>
             <td>${escapeHtml(c.date)}</td>
             <td>${periodLabel(c)}</td>
             <td><span class="badge ${CONFIG[c.utilityType].badge}">${CONFIG[c.utilityType].icon} ${CONFIG[c.utilityType].label}</span></td>
@@ -1088,66 +1094,85 @@ function renderHistoryTable(){
 }
 
 /* ===================== CSV EXPORT ===================== */
-function exportCSV(){
-  const all = getAllCalcs();
-  if(all.length === 0){ alert('אין חישובים שמורים לייצוא.'); return; }
+function goToExportInHistory(){
+  switchTab('history');
+  setTimeout(() => {
+    const hint = document.getElementById('hist-export-hint');
+    if(hint){
+      hint.classList.add('hint-flash');
+      setTimeout(() => hint.classList.remove('hint-flash'), 1500);
+    }
+    const table = document.getElementById('hist-table-container');
+    if(table) table.scrollIntoView({behavior:'smooth', block:'start'});
+  }, 50);
+}
+
+function updateExportSelectedButton(){
+  const count = document.querySelectorAll('.hist-row-cb:checked').length;
+  const btn = document.getElementById('hist-export-selected-btn');
+  if(!btn) return;
+  btn.disabled = count === 0;
+  btn.textContent = count > 0 ? `⬇️ ייצוא נבחרים ל-Excel (${count})` : '⬇️ ייצוא נבחרים ל-Excel';
+}
+
+function exportSelectedToExcel(){
+  const ids = Array.from(document.querySelectorAll('.hist-row-cb:checked')).map(cb => cb.value);
+  if(ids.length === 0){
+    alert('סמנו לפחות חישוב אחד בטבלה כדי לייצא (תיבות הסימון בעמודה הראשונה).');
+    return;
+  }
+  const selected = getAllCalcs().filter(c => ids.includes(c.id));
+  selected.sort((a,b) => new Date(a.date) - new Date(b.date));
+
   const headers = ['תאריך','תקופה','שנה','שירות','קריאה קודמת ראשי','קריאה נוכחית ראשי','צריכת ראשי',
     'צריכת משנה','צריכת דייר','תעריף קבוע','אופן חיוב התעריף הקבוע','תעריף יחידה','אופן חישוב תעריף','עלות ראשי','עלות משנה',
     'עלות דייר','עלות משכיר','הערות'];
-  const rows = all.map(c => [
+  const dataRows = selected.map(c => [
     c.date, periodLabel(c), yearsSpanned(c).join('-'), CONFIG[c.utilityType].label,
-    c.mainPrevious, c.mainCurrent, fmt(c.mainConsumption), fmt(c.submeterConsumption), fmt(c.tenantConsumption),
-    c.monthlyTariff, TARIFF_PERIOD_OPTIONS.find(p=>p.value===c.tariffPeriod)?.label || 'חודשי', c.unitTariff, TARIFF_MODES.find(m=>m.value===c.tariffMode)?.label || c.tariffMode,
-    fmt(c.mainCost), fmt(c.submeterCost), fmt(c.tenantCost), fmt(c.landlordCost), (c.notes||'').replace(/\n/g,' ')
+    c.mainPrevious, c.mainCurrent, round2(c.mainConsumption), round2(c.submeterConsumption), round2(c.tenantConsumption),
+    c.monthlyTariff, TARIFF_PERIOD_OPTIONS.find(p=>p.value===c.tariffPeriod)?.label || 'חודשי', c.unitTariff,
+    TARIFF_MODES.find(m=>m.value===c.tariffMode)?.label || c.tariffMode,
+    round2(c.mainCost), round2(c.submeterCost), round2(c.tenantCost), round2(c.landlordCost), c.notes || ''
   ]);
-  let csv = '\uFEFF' + headers.join(',') + '\n';
-  rows.forEach(r => {
-    csv += r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',') + '\n';
-  });
 
-  // second table: net tenant amount per "חשב הכל" batch, after the water-submeter offset against electricity+gas
-  const batchIds = Array.from(new Set(all.map(c => c.batchId).filter(Boolean)));
-  const batchRows = batchIds.map(id => {
-    const group = getBatchGroup(id);
-    const waterR = group.find(c => c.utilityType === 'water');
-    const elecR = group.find(c => c.utilityType === 'electricity');
-    const gasR = group.find(c => c.utilityType === 'gas');
-    if(!waterR || (!elecR && !gasR)) return null; // nothing to settle without water + at least one of elec/gas
-    const waterSelfPaid = waterR.tenantCost;               // המים שהדייר שילם על הצריכה של עצמו
-    const waterPaidForLandlord = waterR.landlordCost;      // המים שהדייר שילם עבור המשכיר (מונה משנה)
-    const elecGasShare = (elecR ? elecR.tenantCost : 0) + (gasR ? gasR.tenantCost : 0); // חלק הדייר בחשמל+גז ששילם המשכיר עבורו
+  const wb = XLSX.utils.book_new();
+  const ws1 = XLSX.utils.aoa_to_sheet([headers, ...dataRows]);
+  ws1['!cols'] = headers.map(() => ({wch: 16}));
+  XLSX.utils.book_append_sheet(wb, ws1, 'חישובים נבחרים');
+
+  // settlement sheet: only when the selection itself includes water AND at least one of electricity/gas
+  const waterSel = selected.filter(c => c.utilityType === 'water');
+  const elecSel = selected.filter(c => c.utilityType === 'electricity');
+  const gasSel = selected.filter(c => c.utilityType === 'gas');
+  if(waterSel.length > 0 && (elecSel.length > 0 || gasSel.length > 0)){
+    const waterSelfPaid = waterSel.reduce((s,c) => s + c.tenantCost, 0);
+    const waterPaidForLandlord = waterSel.reduce((s,c) => s + c.landlordCost, 0);
+    const elecGasShare = elecSel.reduce((s,c) => s + c.tenantCost, 0) + gasSel.reduce((s,c) => s + c.tenantCost, 0);
     const netTenantAmount = elecGasShare - waterPaidForLandlord;
-    const totalTenant = group.reduce((s,c) => s + c.tenantCost, 0);
-    const totalLandlord = group.reduce((s,c) => s + c.landlordCost, 0);
-    const totalAll = group.reduce((s,c) => s + c.mainCost, 0);
-    return [
-      waterR.date, periodLabel(waterR), group.map(c => CONFIG[c.utilityType].label).join('+'),
-      fmt(waterSelfPaid), fmt(waterPaidForLandlord), fmt(elecGasShare), fmt(netTenantAmount),
-      fmt(totalTenant), fmt(totalLandlord), fmt(totalAll)
-    ];
-  }).filter(Boolean);
+    const totalTenant = selected.reduce((s,c) => s + c.tenantCost, 0);
+    const totalLandlord = selected.reduce((s,c) => s + c.landlordCost, 0);
+    const totalAll = selected.reduce((s,c) => s + c.mainCost, 0);
 
-  if(batchRows.length > 0){
-    const batchHeaders = ['תאריך','תקופה','שירותים שנכללו',
-      'מים ששילם הדייר על עצמו','מים ששילם הדייר עבור המשכיר',
-      'חלק הדייר בחשמל+גז ששילם המשכיר', 'סכום נטו לגבייה מהדייר (אחרי קיזוז מים)',
-      'סה"כ לתשלום דייר (גולמי)', 'סה"כ לתשלום משכיר (גולמי)', 'סה"כ חשבון'];
-    csv += '\n"סיכום כולל לכל חישוב \'חשב הכל\' (אחרי קיזוז מונה משנה מים כנגד חשמל/גז)"\n';
-    csv += batchHeaders.join(',') + '\n';
-    batchRows.forEach(r => {
-      csv += r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',') + '\n';
-    });
+    const settlementRows = [
+      ['שירותים שנכללו בייצוא', [...new Set(selected.map(c => CONFIG[c.utilityType].label))].join(' + ')],
+      ['מספר חישובים שנבחרו', selected.length],
+      [],
+      ['מים ששילם הדייר על הצריכה של עצמו (מונה ראשי)', round2(waterSelfPaid)],
+      ['מים ששילם הדייר עבור המשכיר (מונה משנה)', round2(waterPaidForLandlord)],
+      ['חלק הדייר בחשמל+גז ששילם המשכיר עבורו (מונה ראשי)', round2(elecGasShare)],
+      [],
+      ['✅ סכום נטו לגבייה מהדייר (אחרי קיזוז מונה משנה המים)', round2(netTenantAmount)],
+      [],
+      ['סה"כ לתשלום דייר (גולמי, לפני קיזוז)', round2(totalTenant)],
+      ['סה"כ לתשלום משכיר (גולמי)', round2(totalLandlord)],
+      ['סה"כ חשבון', round2(totalAll)]
+    ];
+    const ws2 = XLSX.utils.aoa_to_sheet(settlementRows);
+    ws2['!cols'] = [{wch: 55}, {wch: 18}];
+    XLSX.utils.book_append_sheet(wb, ws2, 'סכום סופי לדייר');
   }
 
-  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'חישובי_מים_חשמל_גז_' + todayISO() + '.csv';
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  XLSX.writeFile(wb, 'חישובי_מים_חשמל_גז_' + todayISO() + '.xlsx');
 }
 
 function printPage(){ window.print(); }
