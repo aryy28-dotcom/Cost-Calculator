@@ -114,6 +114,10 @@
   .explain-step .formula{display:block;font-family:"Courier New",monospace;direction:ltr;text-align:right;color:var(--text);background:var(--card);border-radius:6px;padding:4px 8px;margin-top:3px;font-size:.82rem;unicode-bidi:plaintext;}
   .explain-note{font-size:.78rem;color:var(--muted);margin-top:6px;}
   .autosave-note{color:var(--success);font-size:.84rem;font-weight:700;margin-top:12px;padding-top:10px;border-top:1px dashed var(--border);}
+  .card-header-row{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px;}
+  .card-header-row h2{margin:0;}
+  .close-results-btn{flex-shrink:0;background:var(--bg);border:1px solid var(--border);border-radius:8px;width:32px;height:32px;font-size:1rem;line-height:1;color:var(--muted);cursor:pointer;}
+  .close-results-btn:active{background:var(--danger-bg);color:var(--danger);}
   .hist-explain-row summary{cursor:pointer;padding:8px 10px;font-size:.8rem;color:var(--primary);font-weight:600;}
   .hist-explain-row .explain-details{margin-top:0;border-radius:8px;}
   @media print{
@@ -143,8 +147,6 @@
   <button class="tab-btn" data-tab="gas" onclick="switchTab('gas')">🔥 גז</button>
   <button class="tab-btn" data-tab="history" onclick="switchTab('history')">📜 היסטוריה</button>
 </nav>
-
-<div id="combinedExplain" style="display:none;max-width:900px;margin:0 auto;padding:0 16px;"></div>
 
 <main>
   <section id="panel-water" class="panel active"></section>
@@ -491,7 +493,10 @@ function buildExplanation(r){
 function buildResultsCard(type, r){
   return `
     <div class="card">
-      <h2>תוצאות החישוב — ${CONFIG[type].icon} ${CONFIG[type].label}</h2>
+      <div class="card-header-row">
+        <h2>תוצאות החישוב — ${CONFIG[type].icon} ${CONFIG[type].label}</h2>
+        <button class="close-results-btn" onclick="closeResults('${type}')" title="סגור תוצאות" aria-label="סגור תוצאות">✕</button>
+      </div>
       <div class="table-wrap">
       <table>
         <thead><tr>
@@ -591,24 +596,12 @@ function calculate(type){
   }
 }
 
-/* ===================== COMBINED VIEW ("חשב הכל") ===================== */
-function renderCombinedExplanations(){
-  const container = document.getElementById('combinedExplain');
-  if(!container) return;
-  const present = TYPES.filter(t => calcResults[t]);
-  if(present.length < 2){
-    container.style.display = 'none';
-    container.innerHTML = '';
-    return;
-  }
-  container.style.display = 'block';
-  container.innerHTML = `
-    <div class="card" style="margin:14px 0;">
-      <h2>📊 תוצאות והסברים לכל השירותים (${present.length}) — "חשב הכל"</h2>
-      <small class="hint">להלן הפירוט המלא לכל שירות שחושב, כולל הסבר החישוב — בלי צורך לעבור בין הטאבים.</small>
-      ${present.map(t => buildResultsCard(t, calcResults[t])).join('')}
-    </div>
-  `;
+/* Dismisses the results card for one service without affecting its saved history. */
+function closeResults(type){
+  const el = document.getElementById(type + '-results');
+  if(el) el.innerHTML = '';
+  delete calcResults[type];
+  renderGlobalSummary();
 }
 
 function calculateAll(){
@@ -619,13 +612,8 @@ function calculateAll(){
     }
   });
   if(document.getElementById('panel-history').classList.contains('active')) renderHistory();
-  const combined = document.getElementById('combinedExplain');
-  if(combined && combined.style.display !== 'none' && combined.innerHTML.trim() !== ''){
-    combined.scrollIntoView({behavior:'smooth', block:'start'});
-  } else {
-    const bar = document.getElementById('globalSummary');
-    if(bar) bar.scrollIntoView({behavior:'smooth', block:'start'});
-  }
+  const bar = document.getElementById('globalSummary');
+  if(bar) bar.scrollIntoView({behavior:'smooth', block:'start'});
 }
 
 /* ===================== CROSS-UTILITY SETTLEMENT ===================== */
@@ -658,7 +646,7 @@ function setExplainVisible(val){
       if(el) el.innerHTML = buildResultsCard(t, calcResults[t]);
     }
   });
-  renderCombinedExplanations();
+  renderGlobalSummary();
   if(document.getElementById('panel-history') && document.getElementById('panel-history').classList.contains('active')){
     renderHistoryTable();
   }
@@ -686,7 +674,6 @@ function renderGlobalSummary(){
   const results = TYPES.map(t => calcResults[t]).filter(Boolean);
   if(results.length === 0){
     bar.innerHTML = `<div class="empty-state" style="padding:8px;">בצעו חישוב באחד הטאבים כדי לראות סיכום</div>`;
-    renderCombinedExplanations();
     return;
   }
   const totalTenant = results.reduce((s,r) => s + r.tenantCost, 0);
@@ -731,7 +718,6 @@ function renderGlobalSummary(){
     ${offsetHtml}
     ${explainToggleHTML()}
   `;
-  renderCombinedExplanations();
 }
 
 /* ===================== FORM RENDER ===================== */
