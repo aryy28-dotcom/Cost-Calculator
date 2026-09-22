@@ -1104,6 +1104,41 @@ function exportCSV(){
   rows.forEach(r => {
     csv += r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',') + '\n';
   });
+
+  // second table: net tenant amount per "חשב הכל" batch, after the water-submeter offset against electricity+gas
+  const batchIds = Array.from(new Set(all.map(c => c.batchId).filter(Boolean)));
+  const batchRows = batchIds.map(id => {
+    const group = getBatchGroup(id);
+    const waterR = group.find(c => c.utilityType === 'water');
+    const elecR = group.find(c => c.utilityType === 'electricity');
+    const gasR = group.find(c => c.utilityType === 'gas');
+    if(!waterR || (!elecR && !gasR)) return null; // nothing to settle without water + at least one of elec/gas
+    const waterSelfPaid = waterR.tenantCost;               // המים שהדייר שילם על הצריכה של עצמו
+    const waterPaidForLandlord = waterR.landlordCost;      // המים שהדייר שילם עבור המשכיר (מונה משנה)
+    const elecGasShare = (elecR ? elecR.tenantCost : 0) + (gasR ? gasR.tenantCost : 0); // חלק הדייר בחשמל+גז ששילם המשכיר עבורו
+    const netTenantAmount = elecGasShare - waterPaidForLandlord;
+    const totalTenant = group.reduce((s,c) => s + c.tenantCost, 0);
+    const totalLandlord = group.reduce((s,c) => s + c.landlordCost, 0);
+    const totalAll = group.reduce((s,c) => s + c.mainCost, 0);
+    return [
+      waterR.date, periodLabel(waterR), group.map(c => CONFIG[c.utilityType].label).join('+'),
+      fmt(waterSelfPaid), fmt(waterPaidForLandlord), fmt(elecGasShare), fmt(netTenantAmount),
+      fmt(totalTenant), fmt(totalLandlord), fmt(totalAll)
+    ];
+  }).filter(Boolean);
+
+  if(batchRows.length > 0){
+    const batchHeaders = ['תאריך','תקופה','שירותים שנכללו',
+      'מים ששילם הדייר על עצמו','מים ששילם הדייר עבור המשכיר',
+      'חלק הדייר בחשמל+גז ששילם המשכיר', 'סכום נטו לגבייה מהדייר (אחרי קיזוז מים)',
+      'סה"כ לתשלום דייר (גולמי)', 'סה"כ לתשלום משכיר (גולמי)', 'סה"כ חשבון'];
+    csv += '\n"סיכום כולל לכל חישוב \'חשב הכל\' (אחרי קיזוז מונה משנה מים כנגד חשמל/גז)"\n';
+    csv += batchHeaders.join(',') + '\n';
+    batchRows.forEach(r => {
+      csv += r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',') + '\n';
+    });
+  }
+
   const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
