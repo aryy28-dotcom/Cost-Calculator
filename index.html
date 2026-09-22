@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+<title>חישוב מים, חשמל וגז</title>
+
+<!-- PWA support -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2563eb">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="מים חשמל גז">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+<style>
+  :root{
+    --bg:#f4f6f8; --card:#ffffff; --text:#1f2937; --muted:#6b7280;
+    --primary:#2563eb; --primary-dark:#1d4ed8; --border:#e2e8f0;
+    --danger:#dc2626; --danger-bg:#fef2f2; --warn:#b45309; --warn-bg:#fffbeb;
+    --success:#15803d; --success-bg:#f0fdf4; --shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.06);
+    --radius:14px; --accent-water:#0284c7; --accent-elec:#d97706; --accent-gas:#dc2626;
+  }
+  [data-theme="dark"]{
+    --bg:#0f1420; --card:#1a2232; --text:#e5e7eb; --muted:#9ca3af;
+    --primary:#3b82f6; --primary-dark:#60a5fa; --border:#2b3446;
+    --danger:#f87171; --danger-bg:#3b1414; --warn:#fbbf24; --warn-bg:#3a2c0a;
+    --success:#4ade80; --success-bg:#0f2a17; --shadow:0 1px 3px rgba(0,0,0,.4);
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:"Segoe UI","Heebo","Arial Hebrew",Arial,sans-serif;background:var(--bg);color:var(--text);transition:background .2s,color .2s;}
+  header{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:1px solid var(--border);padding:14px 16px;display:flex;align-items:center;justify-content:space-between;box-shadow:var(--shadow);}
+  header h1{font-size:1.25rem;margin:0;}
+  .theme-btn{background:none;border:1px solid var(--border);border-radius:10px;padding:8px 10px;cursor:pointer;font-size:1.1rem;color:var(--text);}
+  .toolbar{display:flex;gap:8px;padding:10px 16px;flex-wrap:wrap;background:var(--bg);}
+  nav.tabs{display:flex;gap:6px;padding:10px 16px 0;overflow-x:auto;background:var(--bg);}
+  .tab-btn{flex:1;min-width:80px;padding:10px 8px;border:none;border-radius:10px 10px 0 0;background:var(--card);color:var(--muted);cursor:pointer;font-weight:600;font-size:.95rem;border:1px solid var(--border);border-bottom:none;}
+  .tab-btn.active{color:#fff;background:var(--primary);}
+  main{padding:0 16px 190px;max-width:900px;margin:0 auto;}
+  .panel{display:none;}
+  .panel.active{display:block;}
+  .card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin:14px 0;border:1px solid var(--border);}
+  .card h2{margin:0 0 12px;font-size:1.05rem;}
+  .field-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  @media (max-width:520px){.field-grid{grid-template-columns:1fr;}}
+  .field{display:flex;flex-direction:column;gap:4px;}
+  .field label{font-size:.82rem;color:var(--muted);font-weight:600;}
+  .field input, .field select, .field textarea{
+    padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:.95rem;width:100%;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus{outline:2px solid var(--primary);outline-offset:1px;}
+  .field textarea{resize:vertical;min-height:60px;}
+  .err{color:var(--danger);font-size:.78rem;min-height:14px;}
+  .submeter-row{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;align-items:start;margin-bottom:8px;background:var(--bg);padding:10px;border-radius:10px;border:1px solid var(--border);}
+  .submeter-row input{padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--card);color:var(--text);width:100%;}
+  .sub-label{display:block;font-size:.72rem;color:var(--muted);font-weight:600;margin-bottom:3px;}
+  .submeter-row .btn-icon{white-space:nowrap;}
+  @media (max-width:520px){
+    .submeter-row{grid-template-columns:1fr 1fr;}
+    .submeter-row > *:nth-child(1){grid-column:1 / span 2;}
+    .submeter-row > *:nth-child(2){grid-column:1;}
+    .submeter-row > *:nth-child(3){grid-column:2;}
+    .submeter-row > *:nth-child(4){grid-column:1 / span 2;justify-self:center;margin-top:2px;}
+  }
+  .btn{padding:10px 16px;border-radius:10px;border:none;cursor:pointer;font-weight:600;font-size:.9rem;transition:opacity .15s;}
+  .btn:active{opacity:.75;}
+  .btn-primary{background:var(--primary);color:#fff;}
+  .btn-secondary{background:var(--bg);color:var(--text);border:1px solid var(--border);}
+  .btn-danger{background:var(--danger-bg);color:var(--danger);border:1px solid var(--danger);}
+  .btn:disabled{opacity:.5;cursor:not-allowed;}
+  .btn-success{background:var(--success-bg);color:var(--success);border:1px solid var(--success);}
+  .btn-icon{background:none;border:1px solid var(--border);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:1rem;}
+  .btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}
+  .warning-box{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn);border-radius:10px;padding:10px 12px;margin:10px 0;font-size:.88rem;}
+  .error-box{background:var(--danger-bg);color:var(--danger);border:1px solid var(--danger);border-radius:10px;padding:10px 12px;margin:10px 0;font-size:.88rem;}
+  table{width:100%;border-collapse:collapse;font-size:.85rem;}
+  th,td{padding:8px 6px;text-align:center;border-bottom:1px solid var(--border);}
+  th{background:var(--bg);color:var(--muted);font-weight:700;}
+  .table-wrap{overflow-x:auto;}
+  .result-highlight{font-weight:700;}
+  .tenant-cell{color:var(--primary);}
+  .landlord-cell{color:var(--success);}
+  .summary-bar{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--border);box-shadow:0 -2px 8px rgba(0,0,0,.08);padding:10px 16px;z-index:15;max-height:45vh;overflow-y:auto;}
+  .summary-row{display:flex;justify-content:space-around;gap:8px;flex-wrap:wrap;}
+  .summary-item{text-align:center;}
+  .summary-item .label{font-size:.72rem;color:var(--muted);display:block;}
+  .summary-item .value{font-size:1.05rem;font-weight:700;}
+  .offset-toggle{display:flex;align-items:flex-start;gap:6px;font-size:.76rem;color:var(--muted);margin-top:8px;cursor:pointer;line-height:1.3;}
+  .offset-toggle input{margin-top:2px;flex-shrink:0;}
+  .offset-block{margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);}
+  .offset-row{display:flex;justify-content:space-between;gap:8px;font-size:.82rem;padding:2px 0;}
+  .offset-row b{white-space:nowrap;}
+  .badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:.72rem;font-weight:700;}
+  .badge-water{background:#e0f2fe;color:var(--accent-water);}
+  .badge-electricity{background:#fef3c7;color:var(--accent-elec);}
+  .badge-gas{background:#fee2e2;color:var(--accent-gas);}
+  [data-theme="dark"] .badge-water{background:#0c2c3d;}
+  [data-theme="dark"] .badge-electricity{background:#3a2c0a;}
+  [data-theme="dark"] .badge-gas{background:#3b1414;}
+  .hist-filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;}
+  .hist-filters select{padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);}
+  .empty-state{text-align:center;color:var(--muted);padding:30px 10px;font-size:.9rem;}
+  small.hint{color:var(--muted);font-size:.78rem;}
+  .explain-details{margin-top:14px;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--bg);}
+  .explain-title{padding:10px 14px;font-weight:700;font-size:.92rem;background:var(--card);border-bottom:1px solid var(--border);}
+  .explain-body{padding:12px 14px 14px;}
+  .explain-section{margin-bottom:12px;}
+  .explain-section:last-child{margin-bottom:0;}
+  .explain-section h4{margin:0 0 6px;font-size:.85rem;color:var(--primary);}
+  .explain-step{font-size:.85rem;line-height:1.7;padding:4px 0 4px 0;border-bottom:1px dashed var(--border);}
+  .explain-step:last-child{border-bottom:none;}
+  .explain-step .formula{display:block;font-family:"Courier New",monospace;direction:ltr;text-align:right;color:var(--text);background:var(--card);border-radius:6px;padding:4px 8px;margin-top:3px;font-size:.82rem;unicode-bidi:plaintext;}
+  .explain-note{font-size:.78rem;color:var(--muted);margin-top:6px;}
+  .autosave-note{color:var(--success);font-size:.84rem;font-weight:700;margin-top:12px;padding-top:10px;border-top:1px dashed var(--border);}
+  .hist-explain-row summary{cursor:pointer;padding:8px 10px;font-size:.8rem;color:var(--primary);font-weight:600;}
+  .hist-explain-row .explain-details{margin-top:0;border-radius:8px;}
+  @media print{
+    header,nav.tabs,.toolbar,.btn-row,.summary-bar,.panel:not(.active) .btn-row,#panel-history .hist-filters{display:none !important;}
+    body{background:#fff;color:#000;}
+    .card{box-shadow:none;border:1px solid #ccc;}
+    .panel{display:none !important;}
+    .panel.active{display:block !important;}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>💧⚡🔥 חישוב מים, חשמל וגז</h1>
+  <button class="theme-btn" id="themeToggle" onclick="toggleTheme()" title="החלף ערכת נושא">🌙</button>
+</header>
+
+<div class="toolbar">
+  <button class="btn btn-primary" onclick="calculateAll()">🧮 חשב הכל (מים + חשמל + גז)</button>
+  <button class="btn btn-secondary" onclick="printPage()">🖨️ הדפסה / PDF</button>
+  <button class="btn btn-secondary" onclick="exportCSV()">⬇️ ייצוא CSV</button>
+</div>
+
+<nav class="tabs">
+  <button class="tab-btn active" data-tab="water" onclick="switchTab('water')">💧 מים</button>
+  <button class="tab-btn" data-tab="electricity" onclick="switchTab('electricity')">⚡ חשמל</button>
+  <button class="tab-btn" data-tab="gas" onclick="switchTab('gas')">🔥 גז</button>
+  <button class="tab-btn" data-tab="history" onclick="switchTab('history')">📜 היסטוריה</button>
+</nav>
+
+<div id="combinedExplain" style="display:none;max-width:900px;margin:0 auto;padding:0 16px;"></div>
+
+<main>
+  <section id="panel-water" class="panel active"></section>
+  <section id="panel-electricity" class="panel"></section>
+  <section id="panel-gas" class="panel"></section>
+  <section id="panel-history" class="panel"></section>
+</main>
+
+<div class="summary-bar" id="globalSummary"></div>
+
+<script>
+/* ===================== CONFIG ===================== */
+const TYPES = ['water','electricity','gas'];
+const CONFIG = {
+  water:       {label:'מים',   unit:'מ"ק',   icon:'💧', badge:'badge-water'},
+  electricity: {label:'חשמל',  unit:'קוט"ש', icon:'⚡', badge:'badge-electricity'},
+  gas:         {label:'גז',    unit:'מ"ק',   icon:'🔥', badge:'badge-gas'}
+};
+const TARIFF_MODES = [
+  {value:'main-only', label:'רק ראשי (ברירת מחדל — הדייר משלם)'},
+  {value:'sub-only',  label:'רק משנה (המשכיר משלם)'},
+  {value:'split',     label:'מחולק לפי צריכה (התעריף הקבוע תמיד מתחלק שווה בשווה)'},
+  {value:'none',      label:'ללא (לא נכלל בחישוב)'}
+];
+const TARIFF_PERIOD_OPTIONS = [
+  {value:'monthly',   label:'חודשי (הסכום הוא לחודש בודד)'},
+  {value:'bimonthly', label:'דו-חודשי (הסכום הוא לחיוב של חודשיים)'}
+];
+const MONTH_NAMES = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+const LS_STATE = 'utilityApp_formState_v1';
+const LS_CALCS = 'utilityApp_calculations_v1';
+const LS_THEME = 'utilityApp_theme_v1';
+const LS_SEEDED = 'utilityApp_seeded_v1';
+const LS_CROSS_OFFSET = 'utilityApp_crossOffset_v1';
+const LS_EXPLAIN = 'utilityApp_explainVisible_v1';
+
+let calcResults = {}; // in-memory results per type since last calculate()
+
+/* ===================== HELPERS ===================== */
+function num(v){ const n = parseFloat(v); return isNaN(n) ? 0 : n; }
+function round2(n){ return Math.round((n + Number.EPSILON) * 100) / 100; }
+function fmt(n){ return round2(n).toLocaleString('he-IL', {minimumFractionDigits:2, maximumFractionDigits:2}); }
+function money(n){ return '₪' + fmt(n); }
+function escapeHtml(s){ return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function uid(prefix){ return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2,7); }
+function todayISO(){ const d = new Date(); return d.toISOString().slice(0,10); }
+function shiftDateYears(iso, delta){
+  if(!iso) return iso;
+  const parts = String(iso).split('-');
+  if(parts.length !== 3) return iso;
+  const y = parseInt(parts[0],10), m = parseInt(parts[1],10), d = parseInt(parts[2],10);
+  if(isNaN(y) || isNaN(m) || isNaN(d)) return iso;
+  const dt = new Date(y + delta, m - 1, d);
+  const yyyy = dt.getFullYear();
+  const mm = String(dt.getMonth()+1).padStart(2,'0');
+  const dd = String(dt.getDate()).padStart(2,'0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+/* ===================== STATE ===================== */
+function loadAllState(){
+  try{
+    const raw = localStorage.getItem(LS_STATE);
+    return raw ? JSON.parse(raw) : {};
+  }catch(e){ return {}; }
+}
+function saveAllState(all){
+  localStorage.setItem(LS_STATE, JSON.stringify(all));
+}
+function defaultState(type){
+  const d = new Date();
+  return {
+    monthlyTariff: 0,
+    tariffPeriod: 'monthly',
+    unitTariff: 0,
+    unit: CONFIG[type].unit,
+    mainPrevious: 0,
+    mainCurrent: 0,
+    submeters: [],
+    tariffMode: 'split',
+    date: todayISO(),
+    periodMode: 'dates',
+    monthFrom: d.getMonth()+1,
+    monthTo: d.getMonth()+1,
+    year: d.getFullYear(),
+    dateFrom: todayISO(),
+    dateTo: todayISO(),
+    notes: ''
+  };
+}
+function getState(type){
+  const all = loadAllState();
+  if(!all[type]) all[type] = defaultState(type);
+  const st = all[type];
+  // migrate legacy single "month" field to a month range
+  if(st.monthFrom === undefined){
+    st.monthFrom = st.month || defaultState(type).monthFrom;
+    st.monthTo = st.month || st.monthFrom;
+  }
+  if(st.periodMode === undefined) st.periodMode = 'dates';
+  if(st.dateFrom === undefined) st.dateFrom = st.date || todayISO();
+  if(st.dateTo === undefined) st.dateTo = st.date || todayISO();
+  if(st.tariffPeriod === undefined) st.tariffPeriod = 'monthly';
+  st.tariffMode = 'split';
+  return st;
+}
+function setState(type, patch){
+  const all = loadAllState();
+  all[type] = Object.assign({}, getState(type), patch);
+  saveAllState(all);
+  return all[type];
+}
+function updateField(type, key, value){
+  const isNumeric = ['monthlyTariff','unitTariff','mainPrevious','mainCurrent','monthFrom','monthTo','year'].includes(key);
+  setState(type, {[key]: isNumeric ? num(value) : value});
+  clearFieldError(type, key);
+}
+function updatePeriodMode(type, value){
+  setState(type, {periodMode: value});
+  render(type);
+}
+function updateSubmeterField(type, subId, key, value){
+  const st = getState(type);
+  const subs = st.submeters.map(s => {
+    if(s.id !== subId) return s;
+    const isNumeric = (key === 'previous' || key === 'current');
+    return Object.assign({}, s, {[key]: isNumeric ? num(value) : value});
+  });
+  setState(type, {submeters: subs});
+  clearFieldError(type, 'sub_' + subId + '_' + key);
+}
+function addSubmeter(type){
+  const st = getState(type);
+  const subs = st.submeters.concat([{id: uid('sub'), name: '', previous: 0, current: 0}]);
+  setState(type, {submeters: subs});
+  render(type);
+}
+function removeSubmeter(type, subId){
+  const st = getState(type);
+  setState(type, {submeters: st.submeters.filter(s => s.id !== subId)});
+  render(type);
+}
+function resetForm(type){
+  if(!confirm('לאפס את כל הנתונים בטופס ' + CONFIG[type].label + '? (רק ערכי הטופס הנוכחי, ההיסטוריה לא תימחק)')) return;
+  const all = loadAllState();
+  all[type] = defaultState(type);
+  saveAllState(all);
+  delete calcResults[type];
+  render(type);
+  renderGlobalSummary();
+}
+
+/* ===================== VALIDATION ===================== */
+function clearFieldError(type, key){
+  const el = document.getElementById('err-' + type + '-' + key);
+  if(el) el.textContent = '';
+}
+function setFieldError(type, key, msg){
+  const el = document.getElementById('err-' + type + '-' + key);
+  if(el) el.textContent = msg;
+}
+function validate(type){
+  const st = getState(type);
+  let valid = true;
+  const requiredNumeric = ['monthlyTariff','unitTariff','mainPrevious','mainCurrent'];
+  requiredNumeric.forEach(k => clearFieldError(type, k));
+  st.submeters.forEach(s => { clearFieldError(type, 'sub_'+s.id+'_previous'); clearFieldError(type, 'sub_'+s.id+'_current'); });
+
+  requiredNumeric.forEach(k => {
+    if(st[k] === '' || st[k] === null || isNaN(st[k]) || st[k] < 0){
+      setFieldError(type, k, 'יש להזין מספר תקין (0 ומעלה)');
+      valid = false;
+    }
+  });
+  if(st.mainCurrent < st.mainPrevious){
+    setFieldError(type, 'mainCurrent', 'הקריאה הנוכחית לא יכולה להיות קטנה מהקריאה הקודמת');
+    valid = false;
+  }
+  st.submeters.forEach(s => {
+    if(s.previous === '' || s.previous === null || isNaN(s.previous) || s.previous < 0){
+      setFieldError(type, 'sub_'+s.id+'_previous', 'ערך לא תקין');
+      valid = false;
+    }
+    if(s.current === '' || s.current === null || isNaN(s.current) || s.current < 0){
+      setFieldError(type, 'sub_'+s.id+'_current', 'ערך לא תקין');
+      valid = false;
+    }
+    if(s.current < s.previous){
+      setFieldError(type, 'sub_'+s.id+'_current', 'לא יכול להיות קטן מהקריאה הקודמת');
+      valid = false;
+    }
+  });
+  return valid;
+}
+
+/* ===================== CALCULATION ===================== */
+function getPeriodMonthsCount(st){
+  if(st.periodMode === 'dates' && st.dateFrom && st.dateTo){
+    const from = new Date(st.dateFrom), to = new Date(st.dateTo);
+    if(isNaN(from) || isNaN(to)) return 1;
+    let months = (to.getFullYear() - from.getFullYear()) * 12 + (to.getMonth() - from.getMonth());
+    if(to.getDate() < from.getDate()) months -= 1; // partial last month, don't round up
+    return Math.max(1, months);
+  }
+  const from = st.monthFrom, to = st.monthTo;
+  if(!from || !to) return 1;
+  const count = to >= from ? (to - from + 1) : (12 - from + 1 + to);
+  return Math.max(1, count);
+}
+function computeFixedCost(st){
+  const months = getPeriodMonthsCount(st);
+  const monthlyEquivalent = st.tariffPeriod === 'bimonthly' ? st.monthlyTariff / 2 : st.monthlyTariff;
+  return monthlyEquivalent * months;
+}
+function computeResult(type){
+  const st = getState(type);
+  const mainConsumption = st.mainCurrent - st.mainPrevious;
+  const submeterConsumption = st.submeters.reduce((sum, s) => sum + (s.current - s.previous), 0);
+  const tenantConsumption = mainConsumption - submeterConsumption;
+  const submeterCost = submeterConsumption * st.unitTariff;
+  const fixedCost = computeFixedCost(st);
+
+  let mainCost, tenantCost, landlordCost;
+
+  if(st.tariffMode === 'none'){
+    mainCost = mainConsumption * st.unitTariff;
+    landlordCost = submeterCost;
+    tenantCost = mainCost - landlordCost;
+  } else {
+    mainCost = fixedCost + (mainConsumption * st.unitTariff);
+    if(st.tariffMode === 'main-only'){
+      landlordCost = submeterCost;
+      tenantCost = mainCost - landlordCost;
+    } else if(st.tariffMode === 'sub-only'){
+      landlordCost = submeterCost + fixedCost;
+      tenantCost = mainCost - landlordCost;
+    } else { // split
+      tenantCost = (tenantConsumption * st.unitTariff) + (fixedCost * 0.5);
+      landlordCost = mainCost - tenantCost;
+    }
+  }
+
+  return {
+    type, mainConsumption, submeterConsumption, tenantConsumption,
+    mainCost, submeterCost, tenantCost, landlordCost, fixedCost,
+    mainPrevious: st.mainPrevious, mainCurrent: st.mainCurrent,
+    periodMonths: getPeriodMonthsCount(st), monthlyEquivalent: (st.tariffPeriod === 'bimonthly' ? st.monthlyTariff / 2 : st.monthlyTariff),
+    monthlyTariff: st.monthlyTariff, tariffPeriod: st.tariffPeriod, unitTariff: st.unitTariff, unit: st.unit,
+    tariffMode: st.tariffMode, date: st.date, periodMode: st.periodMode,
+    monthFrom: st.monthFrom, monthTo: st.monthTo, year: st.year,
+    dateFrom: st.dateFrom, dateTo: st.dateTo,
+    notes: st.notes, submeters: st.submeters.map(s => ({name:s.name, previous:s.previous, current:s.current}))
+  };
+}
+
+/* ===================== RESULT EXPLANATION ===================== */
+function buildExplanation(r){
+  const modeLabel = (TARIFF_MODES.find(m => m.value === r.tariffMode) || {}).label || r.tariffMode;
+  const periodTxt = periodLabel(r);
+
+  // --- Section 1: period & fixed tariff ---
+  let periodStep;
+  if(r.periodMode === 'dates'){
+    periodStep = `תקופת החישוב נקבעה לפי טווח תאריכים: <b>${escapeHtml(formatDateHe(r.dateFrom))}</b> עד <b>${escapeHtml(formatDateHe(r.dateTo))}</b> ⇐ <b>${r.periodMonths}</b> חודשים מלאים.`;
+  } else {
+    periodStep = `תקופת החישוב נקבעה לפי טווח חודשים: <b>${MONTH_NAMES[r.monthFrom-1]}</b> עד <b>${MONTH_NAMES[r.monthTo-1]}</b> ⇐ <b>${r.periodMonths}</b> חודשים.`;
+  }
+  let fixedSteps = `<div class="explain-step">${periodStep}</div>`;
+  if(r.tariffMode !== 'none'){
+    if(r.tariffPeriod === 'bimonthly'){
+      fixedSteps += `<div class="explain-step">התעריף הקבוע הוזן כתעריף <b>דו-חודשי</b>: ₪${fmt(r.monthlyTariff)} ל-2 חודשים ⇐ שווה ערך חודשי = ₪${fmt(r.monthlyTariff)} ÷ 2 = ₪${fmt(r.monthlyEquivalent)}</div>`;
+    } else {
+      fixedSteps += `<div class="explain-step">התעריף הקבוע הוזן כתעריף <b>חודשי</b>: ₪${fmt(r.monthlyEquivalent)} לחודש</div>`;
+    }
+    fixedSteps += `<div class="explain-step">תעריף קבוע לכל התקופה:<span class="formula">₪${fmt(r.monthlyEquivalent)} × ${r.periodMonths} חודשים = ${money(r.fixedCost)}</span></div>`;
+  } else {
+    fixedSteps += `<div class="explain-step">אופן החישוב שנבחר הוא "ללא" — התעריף הקבוע (₪${fmt(r.monthlyTariff)}) <b>אינו</b> נכלל בשום חישוב.</div>`;
+  }
+
+  // --- Section 2: consumption ---
+  const mainConsStep = `<div class="explain-step">צריכת מונה ראשי:<span class="formula">${fmt(r.mainCurrent)} − ${fmt(r.mainPrevious)} = ${fmt(r.mainConsumption)} ${escapeHtml(r.unit)}</span></div>`;
+  let subConsStep;
+  if(r.submeters.length === 0){
+    subConsStep = `<div class="explain-step">לא הוגדרו מוני משנה לשירות זה ⇐ צריכת מוני משנה = 0 ${escapeHtml(r.unit)}</div>`;
+  } else {
+    const rows = r.submeters.map(s => `<div class="formula">${escapeHtml(s.name || 'ללא שם')}: ${fmt(s.current)} − ${fmt(s.previous)} = ${fmt(s.current - s.previous)} ${escapeHtml(r.unit)}</div>`).join('');
+    subConsStep = `<div class="explain-step">צריכת מוני משנה (${r.submeters.length}):${rows}<span class="formula">סה"כ = ${fmt(r.submeterConsumption)} ${escapeHtml(r.unit)}</span></div>`;
+  }
+  const tenantConsStep = `<div class="explain-step">צריכת הדייר (ההפרש שלא נמדד בנפרד):<span class="formula">${fmt(r.mainConsumption)} − ${fmt(r.submeterConsumption)} = ${fmt(r.tenantConsumption)} ${escapeHtml(r.unit)}</span></div>`;
+
+  // --- Section 3: costs ---
+  let mainCostStep, submeterCostStep, splitStep;
+  if(r.tariffMode === 'none'){
+    mainCostStep = `<div class="explain-step">עלות מונה ראשי (בלי תעריף קבוע):<span class="formula">${fmt(r.mainConsumption)} × ₪${fmt(r.unitTariff)} = ${money(r.mainCost)}</span></div>`;
+  } else {
+    mainCostStep = `<div class="explain-step">עלות מונה ראשי (סה"כ החשבון):<span class="formula">${money(r.fixedCost)} + (${fmt(r.mainConsumption)} × ₪${fmt(r.unitTariff)}) = ${money(r.mainCost)}</span></div>`;
+  }
+  submeterCostStep = `<div class="explain-step">עלות מוני משנה:<span class="formula">${fmt(r.submeterConsumption)} × ₪${fmt(r.unitTariff)} = ${money(r.submeterCost)}</span></div>`;
+
+  if(r.tariffMode === 'none'){
+    splitStep = `
+      <div class="explain-step">עלות הדייר:<span class="formula">${money(r.mainCost)} − ${money(r.submeterCost)} = ${money(r.tenantCost)}</span></div>
+      <div class="explain-step">עלות המשכיר = עלות מוני משנה:<span class="formula">${money(r.landlordCost)}</span></div>`;
+  } else if(r.tariffMode === 'main-only'){
+    splitStep = `
+      <div class="explain-step">עלות המשכיר = עלות מוני משנה (התעריף הקבוע כולו על הדייר):<span class="formula">${money(r.landlordCost)}</span></div>
+      <div class="explain-step">עלות הדייר:<span class="formula">${money(r.mainCost)} − ${money(r.landlordCost)} = ${money(r.tenantCost)}</span></div>`;
+  } else if(r.tariffMode === 'sub-only'){
+    splitStep = `
+      <div class="explain-step">עלות המשכיר = עלות מוני משנה + התעריף הקבוע כולו:<span class="formula">${money(r.submeterCost)} + ${money(r.fixedCost)} = ${money(r.landlordCost)}</span></div>
+      <div class="explain-step">עלות הדייר:<span class="formula">${money(r.mainCost)} − ${money(r.landlordCost)} = ${money(r.tenantCost)}</span></div>`;
+  } else { // split
+    splitStep = `
+      <div class="explain-step">עלות הדייר (התעריף הקבוע מתחלק <b>50%–50%</b> ללא קשר ליחס הצריכה):<span class="formula">(${fmt(r.tenantConsumption)} × ₪${fmt(r.unitTariff)}) + (${money(r.fixedCost)} × 50%) = ${money(r.tenantConsumption * r.unitTariff)} + ${money(r.fixedCost * 0.5)} = ${money(r.tenantCost)}</span></div>
+      <div class="explain-step">עלות המשכיר:<span class="formula">${money(r.mainCost)} − ${money(r.tenantCost)} = ${money(r.landlordCost)}</span></div>`;
+  }
+
+  return `
+    <div class="explain-details">
+      <div class="explain-title">📖 הסבר מדויק על אופן חישוב התוצאה</div>
+      <div class="explain-body">
+        <div class="explain-section">
+          <h4>1. תקופה ותעריף קבוע</h4>
+          ${fixedSteps}
+        </div>
+        <div class="explain-section">
+          <h4>2. חישוב הצריכה</h4>
+          ${mainConsStep}
+          ${subConsStep}
+          ${tenantConsStep}
+        </div>
+        <div class="explain-section">
+          <h4>3. חישוב העלויות</h4>
+          ${mainCostStep}
+          ${submeterCostStep}
+          ${splitStep}
+        </div>
+        <div class="explain-note">אופן חישוב התעריף הקבוע שנבחר: <b>${escapeHtml(modeLabel)}</b> · תקופה: ${escapeHtml(periodTxt)}</div>
+      </div>
+    </div>
+  `;
+}
+
+function buildResultsCard(type, r){
+  return `
+    <div class="card">
+      <h2>תוצאות החישוב — ${CONFIG[type].icon} ${CONFIG[type].label}</h2>
+      <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>שירות</th><th>צריכת ראשי</th><th>צריכת משנה</th><th>צריכת דייר</th>
+          <th>עלות ראשי</th><th>עלות משנה</th><th>עלות דייר</th><th>עלות משכיר</th>
+        </tr></thead>
+        <tbody><tr>
+          <td><span class="badge ${CONFIG[type].badge}">${CONFIG[type].icon} ${CONFIG[type].label}</span></td>
+          <td>${fmt(r.mainConsumption)} ${escapeHtml(r.unit)}</td>
+          <td>${fmt(r.submeterConsumption)} ${escapeHtml(r.unit)}</td>
+          <td>${fmt(r.tenantConsumption)} ${escapeHtml(r.unit)}</td>
+          <td>${money(r.mainCost)}</td>
+          <td>${money(r.submeterCost)}</td>
+          <td class="result-highlight tenant-cell">${money(r.tenantCost)}</td>
+          <td class="result-highlight landlord-cell">${money(r.landlordCost)}</td>
+        </tr></tbody>
+      </table>
+      </div>
+      ${getExplainVisible() ? buildExplanation(normalizeForExplain(r)) : ''}
+      <div class="autosave-note">✔️ החישוב נשמר אוטומטית בהיסטוריה</div>
+    </div>
+  `;
+}
+
+/* Pure step: validates, computes and displays a result for one service. No saving, no side effects. */
+function computeAndRender(type){
+  if(!validate(type)){
+    document.getElementById(type + '-errorBox').style.display = 'block';
+    document.getElementById(type + '-errorBox').textContent = 'נא לתקן את השגיאות המסומנות בטופס לפני החישוב.';
+    document.getElementById(type + '-results').innerHTML = '';
+    return false;
+  }
+  document.getElementById(type + '-errorBox').style.display = 'none';
+
+  const r = computeResult(type);
+  calcResults[type] = r;
+
+  const warnBox = document.getElementById(type + '-warningBox');
+  if(r.submeterConsumption > r.mainConsumption){
+    warnBox.style.display = 'block';
+    warnBox.textContent = '⚠️ שימו לב: סכום צריכת מוני המשנה (' + fmt(r.submeterConsumption) + ' ' + r.unit + ') גדול מצריכת המונה הראשי (' + fmt(r.mainConsumption) + ' ' + r.unit + '). יש לבדוק את הקריאות.';
+  } else {
+    warnBox.style.display = 'none';
+  }
+
+  document.getElementById(type + '-results').innerHTML = buildResultsCard(type, r);
+  renderGlobalSummary();
+  return true;
+}
+
+/* Persists an already-computed result (calcResults[type]) to history, rolls the readings
+   over for the next cycle, and rebuilds the form — while keeping the results/explanation
+   that are already on screen visible (render() would otherwise blank them). */
+function persistCalculation(type, batchId){
+  if(!calcResults[type]) return false;
+  const r = calcResults[type];
+  const st = getState(type);
+  const all = JSON.parse(localStorage.getItem(LS_CALCS) || '[]');
+  all.push({
+    id: uid('calc'),
+    batchId: batchId || null,
+    date: st.date, periodMode: st.periodMode,
+    monthFrom: st.monthFrom, monthTo: st.monthTo,
+    dateFrom: st.dateFrom, dateTo: st.dateTo,
+    year: st.periodMode === 'dates' ? (new Date(st.dateFrom).getFullYear() || st.year) : st.year,
+    utilityType: type,
+    mainPrevious: st.mainPrevious, mainCurrent: st.mainCurrent,
+    mainConsumption: r.mainConsumption,
+    submeters: st.submeters.map(s => ({name:s.name, previous:s.previous, current:s.current, consumption: s.current - s.previous})),
+    submeterConsumption: r.submeterConsumption,
+    tenantConsumption: r.tenantConsumption,
+    monthlyTariff: st.monthlyTariff, tariffPeriod: st.tariffPeriod, unitTariff: st.unitTariff, unit: st.unit, tariffMode: st.tariffMode,
+    mainCost: round2(r.mainCost), submeterCost: round2(r.submeterCost),
+    tenantCost: round2(r.tenantCost), landlordCost: round2(r.landlordCost),
+    notes: st.notes,
+    savedAt: new Date().toISOString()
+  });
+  localStorage.setItem(LS_CALCS, JSON.stringify(all));
+
+  // keep the results/explanation that are already showing on screen
+  const resultsEl = document.getElementById(type + '-results');
+  const keptResultsHTML = resultsEl ? resultsEl.innerHTML : '';
+
+  // roll over readings: current becomes previous for next cycle, current field cleared for new entry
+  const rolledSubs = st.submeters.map(s => Object.assign({}, s, {previous: s.current, current: ''}));
+  setState(type, {mainPrevious: st.mainCurrent, mainCurrent: '', submeters: rolledSubs});
+  render(type); // rebuilds the form (this also clears the results container)
+
+  const refreshedResultsEl = document.getElementById(type + '-results');
+  if(refreshedResultsEl) refreshedResultsEl.innerHTML = keptResultsHTML; // restore the results view
+  return true;
+}
+
+function calculate(type){
+  if(computeAndRender(type)){
+    persistCalculation(type, null);
+  }
+}
+
+/* ===================== COMBINED VIEW ("חשב הכל") ===================== */
+function renderCombinedExplanations(){
+  const container = document.getElementById('combinedExplain');
+  if(!container) return;
+  const present = TYPES.filter(t => calcResults[t]);
+  if(present.length < 2){
+    container.style.display = 'none';
+    container.innerHTML = '';
+    return;
+  }
+  container.style.display = 'block';
+  container.innerHTML = `
+    <div class="card" style="margin:14px 0;">
+      <h2>📊 תוצאות והסברים לכל השירותים (${present.length}) — "חשב הכל"</h2>
+      <small class="hint">להלן הפירוט המלא לכל שירות שחושב, כולל הסבר החישוב — בלי צורך לעבור בין הטאבים.</small>
+      ${present.map(t => buildResultsCard(t, calcResults[t])).join('')}
+    </div>
+  `;
+}
+
+function calculateAll(){
+  const batchId = uid('batch');
+  TYPES.forEach(t => {
+    if(computeAndRender(t)){
+      persistCalculation(t, batchId);
+    }
+  });
+  if(document.getElementById('panel-history').classList.contains('active')) renderHistory();
+  const combined = document.getElementById('combinedExplain');
+  if(combined && combined.style.display !== 'none' && combined.innerHTML.trim() !== ''){
+    combined.scrollIntoView({behavior:'smooth', block:'start'});
+  } else {
+    const bar = document.getElementById('globalSummary');
+    if(bar) bar.scrollIntoView({behavior:'smooth', block:'start'});
+  }
+}
+
+/* ===================== CROSS-UTILITY SETTLEMENT ===================== */
+/* Scenario: primary tenant (מונה ראשי) pays the full water bill directly — his own share AND the
+   secondary tenant's (submeter) share. The secondary tenant pays the full electricity+gas bills
+   directly — his own share AND the primary tenant's (submeter) share.
+   Net settlement = what the primary tenant owes the secondary tenant for elec+gas (his submeter share),
+   minus what the secondary tenant already had covered by the primary tenant for water (his submeter share). */
+function getCrossOffsetEnabled(){
+  const v = localStorage.getItem(LS_CROSS_OFFSET);
+  return v === null ? true : v === '1';
+}
+function setCrossOffsetEnabled(val){
+  localStorage.setItem(LS_CROSS_OFFSET, val ? '1' : '0');
+  renderGlobalSummary();
+}
+
+/* ===================== EXPLANATION VISIBILITY TOGGLE ===================== */
+function getExplainVisible(){
+  return localStorage.getItem(LS_EXPLAIN) === '1';
+}
+function setExplainVisible(val){
+  localStorage.setItem(LS_EXPLAIN, val ? '1' : '0');
+  // keep every copy of the switch (bottom bar + history tab) in sync
+  document.querySelectorAll('.explain-master-toggle').forEach(cb => { cb.checked = val; });
+  // refresh whatever is currently on screen so the explanation appears/disappears immediately
+  TYPES.forEach(t => {
+    if(calcResults[t]){
+      const el = document.getElementById(t + '-results');
+      if(el) el.innerHTML = buildResultsCard(t, calcResults[t]);
+    }
+  });
+  renderCombinedExplanations();
+  if(document.getElementById('panel-history') && document.getElementById('panel-history').classList.contains('active')){
+    renderHistoryTable();
+  }
+}
+function explainToggleHTML(){
+  const on = getExplainVisible();
+  return `<label class="offset-toggle">
+    <input type="checkbox" class="explain-master-toggle" ${on ? 'checked' : ''} onchange="setExplainVisible(this.checked)">
+    📖 הצג הסבר מפורט על אופן חישוב התוצאה
+  </label>`;
+}
+// normalizes either a live calcResults entry or a saved history record into the shape buildExplanation() needs
+function normalizeForExplain(obj){
+  const o = Object.assign({}, obj);
+  if(o.type === undefined) o.type = o.utilityType;
+  if(o.periodMonths === undefined) o.periodMonths = getPeriodMonthsCount(o);
+  if(o.monthlyEquivalent === undefined) o.monthlyEquivalent = (o.tariffPeriod === 'bimonthly' ? o.monthlyTariff / 2 : o.monthlyTariff);
+  if(o.fixedCost === undefined) o.fixedCost = o.monthlyEquivalent * o.periodMonths;
+  return o;
+}
+
+/* ===================== GLOBAL SUMMARY ===================== */
+function renderGlobalSummary(){
+  const bar = document.getElementById('globalSummary');
+  const results = TYPES.map(t => calcResults[t]).filter(Boolean);
+  if(results.length === 0){
+    bar.innerHTML = `<div class="empty-state" style="padding:8px;">בצעו חישוב באחד הטאבים כדי לראות סיכום</div>`;
+    renderCombinedExplanations();
+    return;
+  }
+  const totalTenant = results.reduce((s,r) => s + r.tenantCost, 0);
+  const totalLandlord = results.reduce((s,r) => s + r.landlordCost, 0);
+  const totalAll = results.reduce((s,r) => s + r.mainCost, 0);
+
+  const offsetOn = getCrossOffsetEnabled();
+  const waterR = calcResults.water;
+  const elecR = calcResults.electricity;
+  const gasR = calcResults.gas;
+  const secondaryWaterShare = waterR ? waterR.landlordCost : 0;           // המים שלך (מונה משנה) ששילם עבורך הדייר
+  const primaryElecGasShare = (elecR ? elecR.tenantCost : 0) + (gasR ? gasR.tenantCost : 0); // חלקו של הדייר (מונה ראשי) בחשמל+גז ששילמת עבורו
+  const hasElecOrGas = !!(elecR || gasR);
+  const showOffsetBlock = offsetOn && waterR && hasElecOrGas;
+
+  let offsetHtml = '';
+  if(showOffsetBlock){
+    const netAmount = primaryElecGasShare - secondaryWaterShare;
+    const netLabel = netAmount >= 0
+      ? `<span class="tenant-cell">${money(netAmount)}</span> — זה מה שהדייר צריך לשלם לך`
+      : `<span class="landlord-cell">${money(Math.abs(netAmount))}</span> — אתה זה שצריך לשלם לדייר (חלק המים שלך גבוה מחלקו בחשמל/גז)`;
+    offsetHtml = `
+      <div class="offset-block">
+        <div class="offset-row"><span>💧 עלות המים של הדייר עצמו (מונה ראשי) — הוא כבר שילם את זה ישירות, לא צריך להחזיר לו</span><b>${money(waterR.tenantCost)}</b></div>
+        <div class="offset-row"><span>💧 עלות המים שלך (מונה משנה) ששילם הדייר עבורך</span><b>${money(secondaryWaterShare)}</b></div>
+        <div class="offset-row"><span>⚡🔥 חלקו של הדייר בחשמל+גז (מונה ראשי) — שילמת עבורו ישירות</span><b>${money(primaryElecGasShare)}</b></div>
+        <div class="offset-row"><span>✅ סכום סופי לגבייה מהדייר</span>${netLabel}</div>
+        <small class="hint">החישוב: חלקו של הדייר בחשמל ובגז (ששילמת עבורו), בניכוי חלק המים שלך (ששילם הדייר עבורך ישירות לחברת המים).</small>
+      </div>`;
+  }
+
+  bar.innerHTML = `
+    <div class="summary-row">
+      <div class="summary-item"><span class="label">סה"כ לתשלום דייר</span><span class="value tenant-cell">${money(totalTenant)}</span></div>
+      <div class="summary-item"><span class="label">סה"כ לתשלום משכיר</span><span class="value landlord-cell">${money(totalLandlord)}</span></div>
+      <div class="summary-item"><span class="label">סה"כ חשבון (${results.length} שירותים)</span><span class="value">${money(totalAll)}</span></div>
+    </div>
+    <label class="offset-toggle">
+      <input type="checkbox" ${offsetOn ? 'checked' : ''} onchange="setCrossOffsetEnabled(this.checked)">
+      זכה את הדייר על המים ששילם עבורך, וקזז זאת מהחלק שלו בחשמל+גז ששילמת
+    </label>
+    ${offsetHtml}
+    ${explainToggleHTML()}
+  `;
+  renderCombinedExplanations();
+}
+
+/* ===================== FORM RENDER ===================== */
+function render(type){
+  const st = getState(type);
+  const cfg = CONFIG[type];
+  const panel = document.getElementById('panel-' + type);
+
+  const monthOptions = (selected) => MONTH_NAMES.map((m,i) => `<option value="${i+1}" ${selected===i+1?'selected':''}>${m}</option>`).join('');
+
+  const submeterRows = st.submeters.map(s => `
+    <div class="submeter-row" data-id="${s.id}">
+      <div>
+        <label class="sub-label">שם / תיאור המונה</label>
+        <input type="text" placeholder="לדוגמה: דירה 1" value="${escapeHtml(s.name)}"
+          oninput="updateSubmeterField('${type}','${s.id}','name',this.value)">
+      </div>
+      <div>
+        <label class="sub-label">קריאה קודמת</label>
+        <input type="number" step="0.01" min="0" value="${s.previous}"
+          oninput="updateSubmeterField('${type}','${s.id}','previous',this.value)">
+        <div class="err" id="err-${type}-sub_${s.id}_previous"></div>
+      </div>
+      <div>
+        <label class="sub-label">קריאה נוכחית</label>
+        <input type="number" step="0.01" min="0" value="${s.current}"
+          oninput="updateSubmeterField('${type}','${s.id}','current',this.value)">
+        <div class="err" id="err-${type}-sub_${s.id}_current"></div>
+      </div>
+      <button class="btn-icon" onclick="removeSubmeter('${type}','${s.id}')" title="מחק מונה משנה">🗑️ מחק</button>
+    </div>
+  `).join('') || '<p class="empty-state">אין מוני משנה. לחצו על "הוסף מונה משנה" כדי להתחיל.</p>';
+
+  panel.innerHTML = `
+    <div class="card">
+      <h2>${cfg.icon} פרטי חישוב — ${cfg.label}</h2>
+      <div class="field-grid">
+        <div class="field">
+          <label>תעריף חודשי קבוע (₪)</label>
+          <input type="number" step="0.01" min="0" value="${st.monthlyTariff}"
+            oninput="updateField('${type}','monthlyTariff',this.value)">
+          <div class="err" id="err-${type}-monthlyTariff"></div>
+          <select style="margin-top:6px;" onchange="updateField('${type}','tariffPeriod',this.value)">
+            ${TARIFF_PERIOD_OPTIONS.map(p => `<option value="${p.value}" ${st.tariffPeriod===p.value?'selected':''}>${escapeHtml(p.label)}</option>`).join('')}
+          </select>
+          <small class="hint">המערכת תכפיל/תחלק אוטומטית לפי מספר החודשים בתקופה שנבחרה למטה (${fmt(computeFixedCost(st))} ₪ לתקופה הנוכחית).</small>
+        </div>
+        <div class="field">
+          <label>תעריף ליחידה (₪ ל-${escapeHtml(st.unit)})</label>
+          <input type="number" step="0.01" min="0" value="${st.unitTariff}"
+            oninput="updateField('${type}','unitTariff',this.value)">
+          <div class="err" id="err-${type}-unitTariff"></div>
+        </div>
+        <div class="field">
+          <label>יחידת מידה</label>
+          <input type="text" value="${escapeHtml(st.unit)}" oninput="updateField('${type}','unit',this.value)">
+        </div>
+        <div class="field">
+          <label>קריאת מונה ראשי — קודמת</label>
+          <input type="number" step="0.01" min="0" value="${st.mainPrevious}"
+            oninput="updateField('${type}','mainPrevious',this.value)">
+          <div class="err" id="err-${type}-mainPrevious"></div>
+        </div>
+        <div class="field">
+          <label>קריאת מונה ראשי — נוכחית</label>
+          <input type="number" step="0.01" min="0" value="${st.mainCurrent}"
+            oninput="updateField('${type}','mainCurrent',this.value)">
+          <div class="err" id="err-${type}-mainCurrent"></div>
+        </div>
+        <div class="field">
+          <label>תאריך חישוב</label>
+          <input type="date" value="${st.date}" oninput="updateField('${type}','date',this.value)">
+        </div>
+        <div class="field">
+          <label>אופן הגדרת התקופה</label>
+          <select onchange="updatePeriodMode('${type}',this.value)">
+            <option value="months" ${st.periodMode!=='dates'?'selected':''}>לפי חודשים שלמים</option>
+            <option value="dates" ${st.periodMode==='dates'?'selected':''}>טווח תאריכים מדויק (יום/חודש/שנה)</option>
+          </select>
+        </div>
+        ${st.periodMode === 'dates' ? `
+        <div class="field">
+          <label>מתאריך</label>
+          <input type="date" value="${st.dateFrom}" oninput="updateField('${type}','dateFrom',this.value)">
+        </div>
+        <div class="field">
+          <label>עד תאריך</label>
+          <input type="date" value="${st.dateTo}" oninput="updateField('${type}','dateTo',this.value)">
+          <small class="hint">בחרו תאריך התחלה ותאריך סיום מדויקים לתקופת החישוב, כולל יום, חודש ושנה.</small>
+        </div>
+        ` : `
+        <div class="field">
+          <label>מחודש (תחילת התקופה)</label>
+          <select onchange="updateField('${type}','monthFrom',this.value)">${monthOptions(st.monthFrom)}</select>
+        </div>
+        <div class="field">
+          <label>עד חודש (סוף התקופה)</label>
+          <select onchange="updateField('${type}','monthTo',this.value)">${monthOptions(st.monthTo)}</select>
+          <small class="hint">לחשבון של חודש בודד — בחרו אותו חודש בשני השדות. לחשבון דו/תלת-חודשי — בחרו טווח (למשל יולי עד אוגוסט).</small>
+        </div>
+        <div class="field">
+          <label>שנה</label>
+          <input type="number" min="2000" max="2100" value="${st.year}" oninput="updateField('${type}','year',this.value)">
+        </div>
+        `}
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>מוני משנה</h2>
+      <div id="${type}-submeters-list">${submeterRows}</div>
+      <div class="btn-row">
+        <button class="btn btn-secondary" onclick="addSubmeter('${type}')">➕ הוסף מונה משנה</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="field">
+        <label>הערות</label>
+        <textarea oninput="updateField('${type}','notes',this.value)">${escapeHtml(st.notes)}</textarea>
+      </div>
+      <div class="error-box" id="${type}-errorBox" style="display:none;"></div>
+      <div class="warning-box" id="${type}-warningBox" style="display:none;"></div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="calculate('${type}')">🧮 חשב</button>
+        <button class="btn btn-secondary" onclick="resetForm('${type}')">↺ איפוס טופס</button>
+      </div>
+    </div>
+
+    <div id="${type}-results"></div>
+  `;
+}
+
+/* ===================== HISTORY ===================== */
+function getMonthFrom(c){ return c.monthFrom || c.month || 1; }
+function getMonthTo(c){ return c.monthTo || c.month || getMonthFrom(c); }
+function monthRangeLabel(c){
+  const from = getMonthFrom(c), to = getMonthTo(c);
+  return from === to ? MONTH_NAMES[from-1] : `${MONTH_NAMES[from-1]}–${MONTH_NAMES[to-1]}`;
+}
+function monthInRange(c, monthNum){
+  const from = getMonthFrom(c), to = getMonthTo(c);
+  return from <= to ? (monthNum >= from && monthNum <= to) : (monthNum >= from || monthNum <= to);
+}
+function getPeriodMode(c){ return c.periodMode === 'dates' ? 'dates' : 'months'; }
+function formatDateHe(iso){
+  const parts = String(iso||'').split('-');
+  if(parts.length !== 3) return iso || '';
+  const [y,m,d] = parts;
+  return `${d}/${m}/${y}`;
+}
+function periodLabel(c){
+  if(getPeriodMode(c) === 'dates' && c.dateFrom && c.dateTo){
+    return c.dateFrom === c.dateTo ? formatDateHe(c.dateFrom) : `${formatDateHe(c.dateFrom)} – ${formatDateHe(c.dateTo)}`;
+  }
+  return `${monthRangeLabel(c)} ${c.year}`;
+}
+function yearsSpanned(c){
+  if(getPeriodMode(c) === 'dates' && c.dateFrom && c.dateTo){
+    const fy = new Date(c.dateFrom).getFullYear();
+    const ty = new Date(c.dateTo).getFullYear();
+    if(isNaN(fy) || isNaN(ty)) return [c.year];
+    const arr = [];
+    for(let y = Math.min(fy,ty); y <= Math.max(fy,ty); y++) arr.push(y);
+    return arr;
+  }
+  return [c.year];
+}
+function calcIncludesMonth(c, monthNum){
+  if(getPeriodMode(c) === 'dates' && c.dateFrom && c.dateTo){
+    const start = new Date(c.dateFrom), end = new Date(c.dateTo);
+    if(isNaN(start) || isNaN(end)) return false;
+    let d = new Date(start.getFullYear(), start.getMonth(), 1);
+    const endNorm = new Date(end.getFullYear(), end.getMonth(), 1);
+    let guard = 0;
+    while(d <= endNorm && guard < 1000){
+      if(d.getMonth()+1 === monthNum) return true;
+      d.setMonth(d.getMonth()+1);
+      guard++;
+    }
+    return false;
+  }
+  return monthInRange(c, monthNum);
+}
+function getAllCalcs(){
+  return JSON.parse(localStorage.getItem(LS_CALCS) || '[]');
+}
+function getBatchGroup(batchId){
+  return getAllCalcs().filter(c => c.batchId === batchId);
+}
+/* Shortened combined explanation for a "חשב הכל" batch: how the final amount to
+   collect from the primary tenant (main meter) was derived, including the water
+   submeter settlement against electricity+gas — mirrors the live bottom-bar block. */
+function buildBatchSettlementCard(batchId){
+  const group = getBatchGroup(batchId);
+  if(group.length === 0) return '';
+  const waterR = group.find(c => c.utilityType === 'water');
+  const elecR = group.find(c => c.utilityType === 'electricity');
+  const gasR = group.find(c => c.utilityType === 'gas');
+  if(!waterR || (!elecR && !gasR)) return ''; // nothing to settle without water + at least one of elec/gas
+
+  const secondaryWaterShare = waterR.landlordCost;
+  const primaryElecGasShare = (elecR ? elecR.tenantCost : 0) + (gasR ? gasR.tenantCost : 0);
+  const netAmount = primaryElecGasShare - secondaryWaterShare;
+  const netLabel = netAmount >= 0
+    ? `<span class="tenant-cell">${money(netAmount)}</span> — זה מה שהדייר צריך לשלם לך`
+    : `<span class="landlord-cell">${money(Math.abs(netAmount))}</span> — אתה זה שצריך לשלם לדייר (חלק המים שלך גבוה מחלקו בחשמל/גז)`;
+
+  const totalTenant = group.reduce((s,c) => s + c.tenantCost, 0);
+  const totalLandlord = group.reduce((s,c) => s + c.landlordCost, 0);
+  const totalAll = group.reduce((s,c) => s + c.mainCost, 0);
+
+  const quickRows = group.map(c => `
+    <div class="offset-row"><span>${CONFIG[c.utilityType].icon} ${CONFIG[c.utilityType].label} — עלות דייר / עלות משכיר</span><b>${money(c.tenantCost)} / ${money(c.landlordCost)}</b></div>
+  `).join('');
+
+  return `
+    <details class="explain-details" style="margin:10px 0;">
+      <summary style="cursor:pointer;padding:10px 14px;font-weight:700;font-size:.88rem;background:var(--card);border-bottom:1px solid var(--border);list-style:none;">🧮 הסבר מקוצר — חישוב כולל (${escapeHtml(periodLabel(waterR))}) — איך הגעתי לסכום שיש לגבות מהשוכר</summary>
+      <div class="explain-body">
+        <div class="explain-section">
+          <h4>סיכום לפי שירות</h4>
+          ${quickRows}
+        </div>
+        <div class="explain-section">
+          <h4>קיזוז מונה משנה מים כנגד חשמל/גז</h4>
+          <div class="offset-block" style="margin-top:0;padding-top:0;border-top:none;">
+            <div class="offset-row"><span>💧 עלות המים של הדייר עצמו (מונה ראשי) — כבר שילם ישירות, לא צריך להחזיר לו</span><b>${money(waterR.tenantCost)}</b></div>
+            <div class="offset-row"><span>💧 עלות המים שלך (מונה משנה) ששילם הדייר עבורך</span><b>${money(secondaryWaterShare)}</b></div>
+            <div class="offset-row"><span>⚡🔥 חלקו של הדייר בחשמל+גז (מונה ראשי) — שילמת עבורו ישירות</span><b>${money(primaryElecGasShare)}</b></div>
+            <div class="offset-row"><span>✅ סכום סופי לגבייה מהדייר (המונה הראשי)</span>${netLabel}</div>
+            <small class="hint">החישוב: חלקו של הדייר בחשמל ובגז (ששילמת עבורו), בניכוי חלק המים שלך (ששילם הדייר עבורך ישירות לחברת המים).</small>
+          </div>
+        </div>
+        <div class="explain-section">
+          <h4>סה"כ כללי (${group.length} שירותים בחישוב זה)</h4>
+          <div class="offset-row"><span>סה"כ לתשלום דייר</span><b class="tenant-cell">${money(totalTenant)}</b></div>
+          <div class="offset-row"><span>סה"כ לתשלום משכיר</span><b class="landlord-cell">${money(totalLandlord)}</b></div>
+          <div class="offset-row"><span>סה"כ חשבון</span><b>${money(totalAll)}</b></div>
+        </div>
+      </div>
+    </details>
+  `;
+}
+function deleteCalculation(id){
+  if(!confirm('למחוק את החישוב הזה מההיסטוריה?')) return;
+  const all = getAllCalcs().filter(c => c.id !== id);
+  localStorage.setItem(LS_CALCS, JSON.stringify(all));
+  renderHistory();
+}
+function deleteSelectedCalculations(){
+  const ids = Array.from(document.querySelectorAll('.hist-row-cb:checked')).map(cb => cb.value);
+  if(ids.length === 0) return;
+  if(!confirm('למחוק ' + ids.length + ' חישובים נבחרים מההיסטוריה?')) return;
+  const all = getAllCalcs().filter(c => !ids.includes(c.id));
+  localStorage.setItem(LS_CALCS, JSON.stringify(all));
+  renderHistory();
+}
+function toggleAllHistoryRows(masterCb){
+  document.querySelectorAll('.hist-row-cb').forEach(cb => cb.checked = masterCb.checked);
+  updateDeleteSelectedButton();
+}
+function updateDeleteSelectedButton(){
+  const count = document.querySelectorAll('.hist-row-cb:checked').length;
+  const btn = document.getElementById('hist-delete-selected-btn');
+  if(!btn) return;
+  btn.disabled = count === 0;
+  btn.textContent = count > 0 ? `🗑️ מחק נבחרים (${count})` : '🗑️ מחק נבחרים';
+}
+function renderHistory(){
+  const panel = document.getElementById('panel-history');
+  const all = getAllCalcs();
+  const years = Array.from(new Set(all.flatMap(yearsSpanned))).sort((a,b) => b-a);
+
+  panel.innerHTML = `
+    <div class="card">
+      <h2>📜 היסטוריית חישובים</h2>
+      <div class="hist-filters">
+        <div class="hist-type-filters" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" class="hist-type-cb" value="water" checked> 💧 מים</label>
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" class="hist-type-cb" value="electricity" checked> ⚡ חשמל</label>
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" class="hist-type-cb" value="gas" checked> 🔥 גז</label>
+        </div>
+        <select id="hist-filter-year">
+          <option value="all">כל השנים</option>
+          ${years.map(y => `<option value="${y}">${y}</option>`).join('')}
+        </select>
+        <select id="hist-filter-month">
+          <option value="all">כל החודשים</option>
+          ${MONTH_NAMES.map((m,i) => `<option value="${i+1}">${m}</option>`).join('')}
+        </select>
+      </div>
+      ${explainToggleHTML()}
+      <div id="hist-table-container"></div>
+    </div>
+  `;
+  document.querySelectorAll('.hist-type-cb').forEach(cb => cb.onchange = renderHistoryTable);
+  document.getElementById('hist-filter-year').onchange = renderHistoryTable;
+  document.getElementById('hist-filter-month').onchange = renderHistoryTable;
+  renderHistoryTable();
+}
+function renderHistoryTable(){
+  const checkedTypes = Array.from(document.querySelectorAll('.hist-type-cb:checked')).map(cb => cb.value);
+  const yearF = document.getElementById('hist-filter-year').value;
+  const monthF = document.getElementById('hist-filter-month').value;
+  let all = getAllCalcs();
+  if(checkedTypes.length < TYPES.length) all = all.filter(c => checkedTypes.includes(c.utilityType));
+  if(yearF !== 'all') all = all.filter(c => yearsSpanned(c).map(String).includes(yearF));
+  if(monthF !== 'all') all = all.filter(c => calcIncludesMonth(c, parseInt(monthF, 10)));
+  all.sort((a,b) => new Date(b.date) - new Date(a.date));
+
+  const container = document.getElementById('hist-table-container');
+  if(all.length === 0){
+    container.innerHTML = '<p class="empty-state">אין חישובים שמורים התואמים לסינון.</p>';
+    return;
+  }
+  const totalTenant = all.reduce((s,c) => s + c.tenantCost, 0);
+  const totalLandlord = all.reduce((s,c) => s + c.landlordCost, 0);
+  const totalAll = all.reduce((s,c) => s + c.mainCost, 0);
+
+  const batchIds = Array.from(new Set(all.map(c => c.batchId).filter(Boolean)));
+  const batchCardsHtml = batchIds.map(buildBatchSettlementCard).filter(Boolean).join('');
+
+  container.innerHTML = `
+    ${batchCardsHtml}
+    <div class="btn-row" style="margin-bottom:10px;">
+      <button id="hist-delete-selected-btn" class="btn btn-danger" disabled onclick="deleteSelectedCalculations()">🗑️ מחק נבחרים</button>
+    </div>
+    <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th><input type="checkbox" id="hist-select-all-cb" onchange="toggleAllHistoryRows(this)"></th>
+        <th>תאריך</th><th>תקופה</th><th>שירות</th><th>צריכת דייר</th>
+        <th>עלות דייר</th><th>עלות משכיר</th><th>סה"כ</th><th></th>
+      </tr></thead>
+      <tbody>
+        ${all.map(c => `
+          <tr>
+            <td><input type="checkbox" class="hist-row-cb" value="${c.id}" onchange="updateDeleteSelectedButton()"></td>
+            <td>${escapeHtml(c.date)}</td>
+            <td>${periodLabel(c)}</td>
+            <td><span class="badge ${CONFIG[c.utilityType].badge}">${CONFIG[c.utilityType].icon} ${CONFIG[c.utilityType].label}</span></td>
+            <td>${fmt(c.tenantConsumption)} ${escapeHtml(c.unit)}</td>
+            <td class="tenant-cell">${money(c.tenantCost)}</td>
+            <td class="landlord-cell">${money(c.landlordCost)}</td>
+            <td>${money(c.mainCost)}</td>
+            <td><button class="btn-icon" onclick="deleteCalculation('${c.id}')" title="מחק">🗑️</button></td>
+          </tr>
+          ${getExplainVisible() ? `
+          <tr>
+            <td colspan="9" style="padding:0;border-bottom:1px solid var(--border);">
+              <details class="hist-explain-row">
+                <summary>📖 הצג הסבר מפורט לחישוב הזה</summary>
+                <div style="padding:8px 10px 12px;">${buildExplanation(normalizeForExplain(c))}</div>
+              </details>
+            </td>
+          </tr>` : ''}
+        `).join('')}
+      </tbody>
+    </table>
+    </div>
+    <div class="btn-row" style="margin-top:14px;">
+      <div class="summary-item"><span class="label">סה"כ דייר</span><span class="value tenant-cell">${money(totalTenant)}</span></div>
+      <div class="summary-item"><span class="label">סה"כ משכיר</span><span class="value landlord-cell">${money(totalLandlord)}</span></div>
+      <div class="summary-item"><span class="label">סה"כ חשבונות</span><span class="value">${money(totalAll)}</span></div>
+    </div>
+  `;
+}
+
+/* ===================== CSV EXPORT ===================== */
+function exportCSV(){
+  const all = getAllCalcs();
+  if(all.length === 0){ alert('אין חישובים שמורים לייצוא.'); return; }
+  const headers = ['תאריך','תקופה','שנה','שירות','קריאה קודמת ראשי','קריאה נוכחית ראשי','צריכת ראשי',
+    'צריכת משנה','צריכת דייר','תעריף קבוע','אופן חיוב התעריף הקבוע','תעריף יחידה','אופן חישוב תעריף','עלות ראשי','עלות משנה',
+    'עלות דייר','עלות משכיר','הערות'];
+  const rows = all.map(c => [
+    c.date, periodLabel(c), yearsSpanned(c).join('-'), CONFIG[c.utilityType].label,
+    c.mainPrevious, c.mainCurrent, fmt(c.mainConsumption), fmt(c.submeterConsumption), fmt(c.tenantConsumption),
+    c.monthlyTariff, TARIFF_PERIOD_OPTIONS.find(p=>p.value===c.tariffPeriod)?.label || 'חודשי', c.unitTariff, TARIFF_MODES.find(m=>m.value===c.tariffMode)?.label || c.tariffMode,
+    fmt(c.mainCost), fmt(c.submeterCost), fmt(c.tenantCost), fmt(c.landlordCost), (c.notes||'').replace(/\n/g,' ')
+  ]);
+  let csv = '\uFEFF' + headers.join(',') + '\n';
+  rows.forEach(r => {
+    csv += r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',') + '\n';
+  });
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'חישובי_מים_חשמל_גז_' + todayISO() + '.csv';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function printPage(){ window.print(); }
+
+/* ===================== TABS / THEME ===================== */
+function switchTab(tab){
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + tab).classList.add('active');
+  if(tab === 'history') renderHistory();
+}
+function toggleTheme(){
+  const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+  const next = current === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  document.getElementById('themeToggle').textContent = next === 'dark' ? '☀️' : '🌙';
+  localStorage.setItem(LS_THEME, next);
+}
+
+/* ===================== SEED DATA ===================== */
+function seedIfEmpty(){
+  if(localStorage.getItem(LS_SEEDED)) return;
+  const all = {};
+  all.water = Object.assign(defaultState('water'), {
+    monthlyTariff: 30, unitTariff: 8.5, unit:'מ"ק', mainPrevious:1200, mainCurrent:1215, tariffMode:'main-only',
+    submeters: [
+      {id: uid('sub'), name:'דירה 1', previous:300, current:305},
+      {id: uid('sub'), name:'דירה 2', previous:250, current:253}
+    ],
+    notes: 'נתוני דוגמה ראשוניים'
+  });
+  all.electricity = Object.assign(defaultState('electricity'), {
+    monthlyTariff: 0, unitTariff: 0.62, unit:'קוט"ש', mainPrevious:45210, mainCurrent:45700, tariffMode:'main-only',
+    submeters: [
+      {id: uid('sub'), name:'דירה 1', previous:12000, current:12150},
+      {id: uid('sub'), name:'דירה 2', previous:9000, current:9300}
+    ],
+    notes: 'נתוני דוגמה ראשוניים'
+  });
+  all.gas = Object.assign(defaultState('gas'), {
+    monthlyTariff: 45, unitTariff: 6.2, unit:'מ"ק', mainPrevious:530, mainCurrent:545, tariffMode:'split',
+    submeters: [
+      {id: uid('sub'), name:'דירה 1', previous:120, current:127}
+    ],
+    notes: 'נתוני דוגמה ראשוניים'
+  });
+  saveAllState(all);
+
+  // seed one historical saved calculation (water, last month) for history demo
+  const d = new Date(); d.setMonth(d.getMonth()-1);
+  const sample = {
+    id: uid('calc'), date: d.toISOString().slice(0,10), monthFrom: d.getMonth()+1, monthTo: d.getMonth()+1, year: d.getFullYear(),
+    utilityType: 'water', mainPrevious: 1150, mainCurrent: 1200, mainConsumption: 50,
+    submeters: [
+      {name:'דירה 1', previous:280, current:300, consumption:20},
+      {name:'דירה 2', previous:225, current:250, consumption:25}
+    ],
+    submeterConsumption: 45, tenantConsumption: 5,
+    monthlyTariff: 30, unitTariff: 8.5, unit:'מ"ק', tariffMode:'main-only',
+    mainCost: round2(30 + 50*8.5), submeterCost: round2(45*8.5),
+    tenantCost: round2((30+50*8.5) - 45*8.5), landlordCost: round2(45*8.5),
+    notes: 'חישוב לדוגמה (חודש קודם)', savedAt: new Date().toISOString()
+  };
+  localStorage.setItem(LS_CALCS, JSON.stringify([sample]));
+  localStorage.setItem(LS_SEEDED, '1');
+}
+
+/* ===================== INIT ===================== */
+function init(){
+  const theme = localStorage.getItem(LS_THEME) || 'light';
+  document.documentElement.setAttribute('data-theme', theme);
+  document.getElementById('themeToggle').textContent = theme === 'dark' ? '☀️' : '🌙';
+
+  seedIfEmpty();
+  TYPES.forEach(render);
+  renderGlobalSummary();
+  setupInstallPrompt();
+  registerServiceWorker();
+}
+init();
+
+/* ===================== PWA: INSTALL + SERVICE WORKER ===================== */
+let deferredInstallPrompt = null;
+function setupInstallPrompt(){
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    showInstallButton();
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    const btn = document.getElementById('installBtn');
+    if(btn) btn.remove();
+  });
+}
+function showInstallButton(){
+  if(document.getElementById('installBtn')) return;
+  const btn = document.createElement('button');
+  btn.id = 'installBtn';
+  btn.className = 'btn btn-primary';
+  btn.textContent = '📲 התקן כאפליקציה';
+  btn.onclick = async () => {
+    if(!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    btn.remove();
+  };
+  document.querySelector('.toolbar').appendChild(btn);
+}
+function registerServiceWorker(){
+  if('serviceWorker' in navigator){
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW registration failed:', err));
+      let refreshed = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if(refreshed) return;
+        refreshed = true;
+        window.location.reload();
+      });
+    });
+  }
+}
+</script>
+</body>
+</html>
