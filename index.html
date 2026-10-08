@@ -585,7 +585,7 @@ function persistCalculation(type, batchId){
 
   // roll over readings: current becomes previous for next cycle, current field cleared for new entry
   const rolledSubs = st.submeters.map(s => Object.assign({}, s, {previous: s.current, current: ''}));
-  setState(type, {mainPrevious: st.mainCurrent, mainCurrent: '', submeters: rolledSubs});
+  setState(type, {mainPrevious: st.mainCurrent, mainCurrent: '', submeters: rolledSubs, date: todayISO()});
   render(type); // rebuilds the form (this also clears the results container)
 
   const refreshedResultsEl = document.getElementById(type + '-results');
@@ -793,6 +793,7 @@ function render(type){
         <div class="field">
           <label>תאריך חישוב</label>
           <input type="date" value="${st.date}" oninput="updateField('${type}','date',this.value)">
+          <small class="hint">📅 ברירת המחדל היא היום הנוכחי בכל פתיחה של האפליקציה — ניתן לשנות ידנית במידת הצורך.</small>
         </div>
         <div class="field">
           <label>אופן הגדרת התקופה</label>
@@ -1247,6 +1248,8 @@ function init(){
   document.getElementById('themeToggle').textContent = theme === 'dark' ? '☀️' : '🌙';
 
   seedIfEmpty();
+  // "תאריך חישוב" defaults to the day the app is opened; the person can still edit it manually afterward.
+  TYPES.forEach(t => setState(t, {date: todayISO()}));
   TYPES.forEach(render);
   renderGlobalSummary();
   setupInstallPrompt();
