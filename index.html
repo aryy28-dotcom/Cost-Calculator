@@ -362,6 +362,11 @@ function validate(type){
       valid = false;
     }
   });
+  const subTotal = st.submeters.reduce((sum, m) => sum + (m.current - m.previous), 0);
+  if(valid && round2(subTotal) > round2(st.mainCurrent - st.mainPrevious)){
+    setFieldError(type, 'mainCurrent', 'מוני המשנה (' + fmt(subTotal) + ') צרכו יותר מהמונה הראשי (' + fmt(st.mainCurrent - st.mainPrevious) + '). בדקו את הקריאות.');
+    valid = false;
+  }
   return valid;
 }
 
@@ -628,7 +633,10 @@ function closeResults(type){
 
 function calculateAll(){
   const batchId = uid('batch');
-  TYPES.forEach(t => {
+  // only services that have a current main reading; empty ones are skipped
+  const filled = TYPES.filter(t => getState(t).mainCurrent > 0);
+  if(filled.length === 0){ alert('לא מולאה קריאה נוכחית באף שירות.'); return; }
+  filled.forEach(t => {
     if(computeAndRender(t)){
       persistCalculation(t, batchId);
     }
