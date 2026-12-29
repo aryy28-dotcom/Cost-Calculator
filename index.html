@@ -195,7 +195,7 @@ function fmt(n){ return round2(n).toLocaleString('he-IL', {minimumFractionDigits
 function money(n){ return '₪' + fmt(n); }
 function escapeHtml(s){ return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function uid(prefix){ return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2,7); }
-function todayISO(){ const d = new Date(); return d.toISOString().slice(0,10); }
+function todayISO(){ const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset()*60000).toISOString().slice(0,10); }
 function shiftDateYears(iso, delta){
   if(!iso) return iso;
   const parts = String(iso).split('-');
@@ -266,6 +266,8 @@ function updateField(type, key, value){
   const isNumeric = ['monthlyTariff','unitTariff','mainPrevious','mainCurrent','monthFrom','monthTo','year'].includes(key);
   setState(type, {[key]: isNumeric ? num(value) : value});
   clearFieldError(type, key);
+  const hint = document.getElementById('hint-' + type + '-fixed');
+  if(hint) hint.textContent = 'סכום קבוע לתקופה הנוכחית: ' + fmt(computeFixedCost(getState(type))) + ' ₪';
 }
 function updatePeriodMode(type, value){
   setState(type, {periodMode: value});
@@ -350,9 +352,8 @@ function getPeriodMonthsCount(st){
   if(st.periodMode === 'dates' && st.dateFrom && st.dateTo){
     const from = new Date(st.dateFrom), to = new Date(st.dateTo);
     if(isNaN(from) || isNaN(to)) return 1;
-    let months = (to.getFullYear() - from.getFullYear()) * 12 + (to.getMonth() - from.getMonth());
-    if(to.getDate() < from.getDate()) months -= 1; // partial last month, don't round up
-    return Math.max(1, months);
+    const days = Math.round((to - from) / 86400000) + 1; // both ends included
+    return Math.max(1, Math.round(days / 30.44));
   }
   const from = st.monthFrom, to = st.monthTo;
   if(!from || !to) return 1;
@@ -766,7 +767,7 @@ function render(type){
           <select style="margin-top:6px;" onchange="updateField('${type}','tariffPeriod',this.value)">
             ${TARIFF_PERIOD_OPTIONS.map(p => `<option value="${p.value}" ${st.tariffPeriod===p.value?'selected':''}>${escapeHtml(p.label)}</option>`).join('')}
           </select>
-          <small class="hint">המערכת תכפיל/תחלק אוטומטית לפי מספר החודשים בתקופה שנבחרה למטה (${fmt(computeFixedCost(st))} ₪ לתקופה הנוכחית).</small>
+          <small class="hint" id="hint-${type}-fixed">המערכת תכפיל/תחלק אוטומטית לפי מספר החודשים בתקופה שנבחרה למטה (${fmt(computeFixedCost(st))} ₪ לתקופה הנוכחית).</small>
         </div>
         <div class="field">
           <label>תעריף ליחידה (₪ ל-${escapeHtml(st.unit)})</label>
